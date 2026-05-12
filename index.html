@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Flashcards — Français</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f0e8;
+  --card: #fffdf8;
+  --card-back: #1a1a2e;
+  --ink: #1a1a2e;
+  --ink-light: #6b6880;
+  --accent: #c0392b;
+  --green: #27ae60;
+  --gold: #b8860b;
+  --border: #ddd8cc;
+  --shadow: 0 8px 40px rgba(26,26,46,0.13);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  background-image: radial-gradient(ellipse at 20% 10%, #e8dfc8 0%, transparent 60%),
+                    radial-gradient(ellipse at 80% 90%, #dde4f0 0%, transparent 60%);
+  min-height: 100vh;
+  font-family: 'Jost', sans-serif;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+header {
+  width: 100%;
+  max-width: 480px;
+  padding: 1.2rem 1.5rem 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.5rem;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.header-btns { display: flex; gap: 0.5rem; }
+
+.icon-btn {
+  width: 36px; height: 36px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem;
+  transition: background 0.15s;
+}
+.icon-btn:hover { background: #eee8da; }
+
+.progress-wrap {
+  width: 100%; max-width: 480px;
+  padding: 0.4rem 1.5rem;
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.progress-bar {
+  flex: 1; height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--gold);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+.progress-text {
+  font-size: 0.72rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--ink-light);
+  white-space: nowrap;
+  min-width: 52px;
+  text-align: right;
+}
+
+.stats-row {
+  width: 100%; max-width: 480px;
+  padding: 0 1.5rem 0.8rem;
+  display: flex; gap: 0.6rem;
+}
+.stat-chip {
+  font-size: 0.7rem;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 0.25rem 0.6rem;
+  border-radius: 20px;
+  border: 1px solid;
+}
+.stat-chip.known { color: var(--green); border-color: #27ae6040; background: #27ae600d; }
+.stat-chip.unknown { color: var(--accent); border-color: #c0392b40; background: #c0392b0d; }
+.stat-chip.total { color: var(--ink-light); border-color: var(--border); background: transparent; }
+
+.scene {
+  width: 100%; max-width: 480px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.5rem 1rem;
+  position: relative;
+}
+
+.deck-shadow {
+  position: absolute;
+  width: calc(100% - 3rem);
+  max-width: 414px;
+  height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.deck-shadow::before, .deck-shadow::after {
+  content: '';
+  position: absolute;
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.deck-shadow::before { width: 92%; height: 94%; opacity: 0.5; transform: rotate(-2deg) translateY(6px); }
+.deck-shadow::after { width: 96%; height: 97%; opacity: 0.7; transform: rotate(1deg) translateY(3px); }
+
+.card-wrap {
+  width: 100%;
+  aspect-ratio: 3/4;
+  max-height: 440px;
+  perspective: 1200px;
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+  user-select: none;
+}
+
+.card-inner {
+  width: 100%; height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.card-wrap.flipped .card-inner { transform: rotateY(180deg); }
+
+.card-face {
+  position: absolute; inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 2rem;
+  text-align: center;
+}
+
+.card-front {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.card-front-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+  margin-bottom: 1.5rem;
+}
+.card-word {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  color: var(--ink);
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+.card-lesson {
+  font-size: 0.65rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: #c8b88a;
+  margin-top: 1.5rem;
+  letter-spacing: 0.1em;
+}
+.tap-hint {
+  position: absolute;
+  bottom: 1.2rem;
+  font-size: 0.65rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--border);
+  letter-spacing: 0.1em;
+}
+
+.card-back {
+  background: var(--card-back);
+  transform: rotateY(180deg);
+}
+.card-back-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #7a7a90;
+  margin-bottom: 1.2rem;
+}
+.card-transcr {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  color: #c8a96e;
+  margin-bottom: 1.2rem;
+  line-height: 1.5;
+}
+.card-translation {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  color: #e8e4d9;
+  line-height: 1.3;
+}
+
+.swipe-overlay {
+  position: absolute; inset: 0;
+  border-radius: 18px;
+  opacity: 0;
+  pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 3rem;
+  font-weight: 700;
+  transition: opacity 0.1s;
+}
+.swipe-overlay.know { background: linear-gradient(135deg, #27ae6020, #27ae6060); color: var(--green); }
+.swipe-overlay.dunno { background: linear-gradient(135deg, #c0392b20, #c0392b60); color: var(--accent); }
+
+.action-row {
+  width: 100%; max-width: 480px;
+  padding: 0.5rem 1.5rem 0.8rem;
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+}
+
+.action-btn {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  border: 2px solid;
+  background: var(--card);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.action-btn:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(0,0,0,0.15); }
+.action-btn:active { transform: scale(0.95); }
+.action-btn.no { border-color: #e8a090; color: var(--accent); }
+.action-btn.yes { border-color: #90d4a8; color: var(--green); }
+.action-btn.flip { border-color: var(--border); color: var(--ink-light); }
+
+.hint-row {
+  width: 100%; max-width: 480px;
+  padding: 0 1.5rem 1.5rem;
+  display: flex; justify-content: center; gap: 2.5rem;
+}
+.hint-label {
+  font-size: 0.62rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--ink-light);
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+}
+
+#done-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%; max-width: 480px;
+  padding: 2rem 2rem;
+  flex: 1;
+}
+#done-screen.active { display: flex; }
+.done-emoji { font-size: 4rem; margin-bottom: 1rem; }
+.done-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.2rem;
+  color: var(--ink);
+  margin-bottom: 0.5rem;
+}
+.done-sub { color: var(--ink-light); font-size: 0.9rem; margin-bottom: 2rem; }
+.done-stats {
+  display: flex; gap: 1.5rem; margin-bottom: 2.5rem;
+}
+.done-stat {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 1rem 1.5rem;
+  background: var(--card);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.done-stat .num { font-size: 2rem; font-weight: 600; }
+.done-stat .lbl { font-size: 0.7rem; color: var(--ink-light); font-family: 'JetBrains Mono', monospace; }
+.done-stat.g .num { color: var(--green); }
+.done-stat.r .num { color: var(--accent); }
+.restart-btn {
+  padding: 0.8rem 2.5rem;
+  background: var(--ink);
+  color: #f5f0e8;
+  border: none;
+  border-radius: 10px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.restart-btn:hover { opacity: 0.85; }
+
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(26,26,46,0.6);
+  backdrop-filter: blur(4px);
+  z-index: 100;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  width: 100%; max-width: 480px;
+  background: var(--card);
+  border-radius: 24px 24px 0 0;
+  padding: 2rem 1.5rem 2.5rem;
+  animation: slideUp 0.3s cubic-bezier(0.23,1,0.32,1);
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+.modal h2 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.6rem;
+  color: var(--ink);
+  margin-bottom: 1.2rem;
+}
+.modal label {
+  display: block;
+  font-size: 0.7rem;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+  margin-bottom: 0.3rem;
+}
+.modal input, .modal select {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.95rem;
+  color: var(--ink);
+  margin-bottom: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.modal input:focus, .modal select:focus { border-color: var(--gold); }
+.modal-btns { display: flex; gap: 0.75rem; margin-top: 0.4rem; }
+.modal-btns button {
+  flex: 1; padding: 0.75rem;
+  border-radius: 10px;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.modal-btns .cancel { background: var(--bg); border: 1px solid var(--border); color: var(--ink-light); }
+.modal-btns .save { background: var(--ink); border: none; color: #f5f0e8; }
+.modal-btns button:hover { opacity: 0.8; }
+
+.filter-modal { padding: 1.5rem 1.5rem 2rem; }
+.filter-modal h2 { margin-bottom: 1rem; }
+.filter-opts { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.2rem; }
+.filter-opt {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--bg);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.filter-opt input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
+
+.card-wrap.swipe-right { animation: swipeRight 0.35s ease forwards; }
+.card-wrap.swipe-left { animation: swipeLeft 0.35s ease forwards; }
+@keyframes swipeRight { to { transform: translateX(120%) rotate(20deg); opacity: 0; } }
+@keyframes swipeLeft { to { transform: translateX(-120%) rotate(-20deg); opacity: 0; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Flashcards</div>
+  <div class="header-btns">
+    <button class="icon-btn" onclick="openFilter()" title="Фильтр">⚙️</button>
+    <button class="icon-btn" onclick="openAdd()" title="Добавить слово">＋</button>
+  </div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+  <div class="progress-text" id="prog-text">0 / 0</div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-chip known" id="stat-known">✓ 0</div>
+  <div class="stat-chip unknown" id="stat-unknown">✗ 0</div>
+  <div class="stat-chip total" id="stat-total">всего 0</div>
+</div>
+
+<div class="scene" id="main-scene">
+  <div class="deck-shadow"></div>
+  <div class="card-wrap" id="card" onclick="flipCard()">
+    <div class="card-inner">
+      <div class="card-face card-front">
+        <div class="card-front-label">Français</div>
+        <div class="card-word" id="cf-word">—</div>
+        <div class="card-lesson" id="cf-lesson"></div>
+        <div class="tap-hint">нажми чтобы перевернуть</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-back-label">Транскрипция & Перевод</div>
+        <div class="card-transcr" id="cb-transcr">—</div>
+        <div class="card-translation" id="cb-ru">—</div>
+      </div>
+    </div>
+    <div class="swipe-overlay know" id="ov-know">✓</div>
+    <div class="swipe-overlay dunno" id="ov-dunno">✗</div>
+  </div>
+</div>
+
+<div class="action-row">
+  <button class="action-btn no" onclick="swipeCard('left')">✗</button>
+  <button class="action-btn flip" onclick="flipCard()">↺</button>
+  <button class="action-btn yes" onclick="swipeCard('right')">✓</button>
+</div>
+
+<div class="hint-row">
+  <span class="hint-label">← не знаю</span>
+  <span class="hint-label">знаю →</span>
+</div>
+
+<div id="done-screen">
+  <div class="done-emoji">🎉</div>
+  <div class="done-title">Раунд завершён!</div>
+  <div class="done-sub" id="done-sub">Незнакомые слова пойдут на повтор</div>
+  <div class="done-stats">
+    <div class="done-stat g"><div class="num" id="ds-known">0</div><div class="lbl">знаю</div></div>
+    <div class="done-stat r"><div class="num" id="ds-unknown">0</div><div class="lbl">повтор</div></div>
+  </div>
+  <button class="restart-btn" onclick="restartSession()">Повторить незнакомые</button>
+  <button class="restart-btn" style="margin-top:0.5rem;background:transparent;color:var(--ink);border:1px solid var(--border)" onclick="restartAll()">Начать всё заново</button>
+</div>
+
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <h2>Добавить слово</h2>
+    <label>Французский</label>
+    <input type="text" id="add-fr" placeholder="ex: bonjour">
+    <label>Транскрипция (русская)</label>
+    <input type="text" id="add-tr" placeholder="ex: [бонжур]">
+    <label>Перевод на русский</label>
+    <input type="text" id="add-ru" placeholder="ex: привет">
+    <label>Урок / категория</label>
+    <input type="text" id="add-lesson" placeholder="ex: L-6">
+    <div class="modal-btns">
+      <button class="cancel" onclick="closeAdd()">Отмена</button>
+      <button class="save" onclick="saveWord()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="filter-modal">
+  <div class="modal filter-modal">
+    <h2>Настройки</h2>
+    <div class="filter-opts" id="filter-opts"></div>
+    <div class="modal-btns">
+      <button class="cancel" onclick="closeFilter()">Закрыть</button>
+      <button class="save" onclick="applyFilter()">Применить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'flashcards_v2';
+
+const BASE_DATA = [
+  ["admis/e (adj.)","[адми / адмиз]","допущенный/ая (к экзамену)","L-1"],
+  ["adresse (une)","[юн адрэс]","адрес","L-1"],
+  ["avocat/e","[эн авока / юн авокат]","адвокат","L-1"],
+  ["avoir besoin (v.)","[авуар бзуэн]","нуждаться, иметь потребность","L-1"],
+  ["beau-fils / belle-fille","[эн бофис / юн бэльфий]","зять / невестка","L-1"],
+  ["beau-père / belle-mère","[эн бопэр / юн бэльмэр]","свёкор / свекровь","L-1"],
+  ["bienvenue","[бьенвеню]","добро пожаловать","L-1"],
+  ["célibataire (adj.)","[селибатэр]","холостой / незамужняя","L-1"],
+  ["centre d'intérêt","[эн сантр дэнтерэ]","область интересов","L-1"],
+  ["chercher","[шэрше]","искать","L-1"],
+  ["chômeur/euse","[эн шомёр / юн шомёз]","безработный/ая","L-1"],
+  ["client/e","[эн клийан / юн клийант]","клиент/ка","L-1"],
+  ["code postal","[эн код постал]","почтовый индекс","L-1"],
+  ["compagnon / compagne","[эн компаньон / юн компань]","партнёр / партнёрша","L-1"],
+  ["compétence (une)","[юн компетанс]","компетенция, навык","L-1"],
+  ["conjoint/e","[эн конжуэн / юн конжуэнт]","супруг / супруга","L-1"],
+  ["coordonnées (des)","[дэ коордонэ]","контактные данные","L-1"],
+  ["couple (un)","[эн купль]","пара","L-1"],
+  ["date de naissance","[юн дат де нэсанс]","дата рождения","L-1"],
+  ["état civil","[летасивиль]","семейное положение","L-1"],
+  ["événement (un)","[эн эвенман]","событие, мероприятие","L-1"],
+  ["familial/e (adj.)","[фамиляль]","семейный/ая","L-1"],
+  ["formateur/trice","[эн форматёр / юн форматрис]","преподаватель (курсов)","L-1"],
+  ["formation (une)","[юн формасьон]","обучение, подготовка","L-1"],
+  ["formulaire (un)","[эн формюлэр]","бланк, форма","L-1"],
+  ["futur (le)","[лё фютюр]","будущее","L-1"],
+  ["graphiste","[эн графист]","графический дизайнер","L-1"],
+  ["habiter (v.)","[абите]","жить, проживать","L-1"],
+  ["indépendant/e","[эндепандан]","независимый; самозанятый","L-1"],
+  ["logiciel (un)","[эн ложисьель]","программное обеспечение","L-1"],
+  ["maison d'édition","[юн мэзон дедисьон]","издательство","L-1"],
+  ["mari / femme","[эн мари / юн фам]","муж / жена","L-1"],
+  ["marié/e (adj.)","[марье]","женатый / замужняя","L-1"],
+  ["mettre à jour","[мэтр а жур]","обновлять","L-1"],
+  ["motivation (une)","[юн мотивасьон]","мотивация","L-1"],
+  ["nationalité (une)","[юн насьональите]","национальность, гражданство","L-1"],
+  ["participant/e","[эн партисипан]","участник / участница","L-1"],
+  ["payant/e (adj.)","[пэйан / пэйант]","платный/ая","L-1"],
+  ["père / mère","[эн пэр / юн мэр]","отец / мать","L-1"],
+  ["pourquoi","[пуркуа]","почему","L-1"],
+  ["préinscription","[юн преэнскрипсьон]","предварительная запись","L-1"],
+  ["prénom (un)","[эн пренон]","имя (первое)","L-1"],
+  ["prix (un)","[эн при]","цена; приз","L-1"],
+  ["profession (une)","[юн профессьон]","профессия","L-1"],
+  ["professionnel/le","[профессьонель]","профессиональный/ая","L-1"],
+  ["projet (un)","[эн прожэ]","проект, план","L-1"],
+  ["public (le)","[лё пюблик]","публика, общественность","L-1"],
+  ["s'occuper (v.)","[сокюпе]","заниматься, присматривать","L-1"],
+  ["salarié/e","[эн саларье]","наёмный работник","L-1"],
+  ["séparé/e (adj.)","[сепаре]","разлучённый; в разводе","L-1"],
+  ["situation (une)","[юн ситюасьон]","ситуация","L-1"],
+  ["veuf/veuve (adj.)","[вёф / вёв]","вдовец / вдова","L-1"],
+  ["agréable (adj.)","[агреабль]","приятный/ая","L-2"],
+  ["ami/e","[эн ами / юн ами]","друг / подруга","L-2"],
+  ["amitié (l')","[ламитье]","дружба","L-2"],
+  ["article (un)","[эн артикль]","статья","L-2"],
+  ["avec","[авэк]","с (кем-то)","L-2"],
+  ["campagne (la)","[ля канпань]","деревня, сельская местность","L-2"],
+  ["caractère (un)","[эн каракте́р]","характер","L-2"],
+  ["caractéristique","[юн каректеристик]","характеристика, признак","L-2"],
+  ["chien (un)","[эн шьен]","собака","L-2"],
+  ["collègue","[эн коллег]","коллега","L-2"],
+  ["copain / copine","[эн копэн / юн копин]","приятель / приятельница","L-2"],
+  ["croiser (v.)","[крузе]","встречать (случайно)","L-2"],
+  ["découvrir (v.)","[декувrir]","открывать, обнаруживать","L-2"],
+  ["défaut (un)","[эн дефо]","недостаток","L-2"],
+  ["dernier/ière","[дэрнье / дэрньер]","последний/яя","L-2"],
+  ["devenir (v.)","[девнир]","становиться","L-2"],
+  ["drôle (adj.)","[дроль]","смешной/ая","L-2"],
+  ["entourage (l')","[лантюраж]","окружение","L-2"],
+  ["essayer (v.)","[эсэйе]","пробовать, стараться","L-2"],
+  ["facile (adj.)","[фасиль]","лёгкий/ая, простой/ая","L-2"],
+  ["faire connaissance","[фэр конэсанс]","познакомиться","L-2"],
+  ["faire le premier pas","[фэр лё премье па]","сделать первый шаг","L-2"],
+  ["fête (une)","[юн фэт]","праздник, вечеринка","L-2"],
+  ["fréquenter (v.)","[фреканте]","общаться, бывать у кого-то","L-2"],
+  ["généreux/euse","[женерё / женерёз]","щедрый/ая","L-2"],
+  ["gens (des)","[дэ жан]","люди","L-2"],
+  ["habitude (une)","[юн абитюд]","привычка","L-2"],
+  ["heureux/euse","[ёрё / ёрёз]","счастливый/ая","L-2"],
+  ["modeste (adj.)","[модэст]","скромный/ая","L-2"],
+  ["montrer (v.)","[монтре]","показывать","L-2"],
+  ["occasion (une)","[юн окасьон]","случай, возможность","L-2"],
+  ["parfois","[парфуа]","иногда","L-2"],
+  ["petit déjeuner","[эн пти дежёне]","завтрак","L-2"],
+  ["portable (un)","[эн портабль]","ноутбук","L-2"],
+  ["préférer (v.)","[префере]","предпочитать","L-2"],
+  ["prétentieux/euse","[претансьё / претансьёз]","высокомерный/ая","L-2"],
+  ["principal/e","[прэнсипаль]","главный/ая","L-2"],
+  ["promener (v.)","[промне]","гулять (с собакой)","L-2"],
+  ["psychologique","[психолоджик]","психологический/ая","L-2"],
+  ["qualité (une)","[юн калите]","качество; достоинство","L-2"],
+  ["quand","[кан]","когда","L-2"],
+  ["relation (une)","[юн рэласьон]","отношение, связь","L-2"],
+  ["rencontrer (v.)","[ранконтре]","встречать, знакомиться","L-2"],
+  ["rigoler (v.)","[риголе]","веселиться, смеяться","L-2"],
+  ["rubrique (une)","[юн рюбрик]","рубрика, раздел","L-2"],
+  ["sans","[сан]","без","L-2"],
+  ["se croiser (v.)","[сё крузе]","встречаться (случайно)","L-2"],
+  ["sérieux/euse","[серьё / серьёз]","серьёзный/ая","L-2"],
+  ["souvent","[суван]","часто","L-2"],
+  ["tard","[тар]","поздно","L-2"],
+  ["thème (un)","[эн тэм]","тема","L-2"],
+  ["timide (adj.)","[тимид]","стеснительный/ая","L-2"],
+  ["toujours","[тужур]","всегда","L-2"],
+  ["trop","[тро]","слишком","L-2"],
+  ["vie (la)","[ля ви]","жизнь","L-2"],
+  ["vivre (v.)","[вивр]","жить","L-2"],
+  ["vrai/e (adj.)","[врэ]","настоящий/ая, правдивый/ая","L-2"],
+  ["amour (l')","[ламур]","любовь","L-3"],
+  ["année (une)","[юн ане]","год","L-3"],
+  ["août","[ут]","август","L-3"],
+  ["apporter (v.)","[апорте]","приносить","L-3"],
+  ["argent (l')","[ларжан]","деньги","L-3"],
+  ["astre (un)","[эн астр]","небесное тело, светило","L-3"],
+  ["bon/ne (adj.)","[бон / бон]","хороший/ая","L-3"],
+  ["cadeau (un)","[эн кадо]","подарок","L-3"],
+  ["calme (adj.)","[кальм]","спокойный/ая","L-3"],
+  ["célèbre (adj.)","[селэбр]","знаменитый/ая","L-3"],
+  ["chance (la)","[ля шанс]","удача, шанс","L-3"],
+  ["choisir (v.)","[шуазир]","выбирать","L-3"],
+  ["complet/lète","[конплэ / конплэт]","полный/ая","L-3"],
+  ["consulter (v.)","[консюлте]","консультироваться","L-3"],
+  ["demain","[дёмэн]","завтра","L-3"],
+  ["dépendre (v.)","[депандр]","зависеть","L-3"],
+  ["dépenser (v.)","[депансе]","тратить (деньги)","L-3"],
+  ["donner (v.)","[доне]","давать","L-3"],
+  ["en forme","[ан форм]","в форме","L-3"],
+  ["énergie (une)","[юн энержи]","энергия","L-3"],
+  ["faire attention","[фэр атансьон]","быть осторожным","L-3"],
+  ["faire des économies","[фэр дез экономи]","экономить деньги","L-3"],
+  ["fatigue (la)","[ля фатиг]","усталость","L-3"],
+  ["fatigué/e (adj.)","[фатиге]","уставший/ая","L-3"],
+  ["favoriser (v.)","[фаворизе]","способствовать","L-3"],
+  ["gagner de l'argent","[ганье дё ларжан]","зарабатывать деньги","L-3"],
+  ["générosité (la)","[ля женерозите]","щедрость","L-3"],
+  ["horoscope (l')","[лороскоп]","гороскоп","L-3"],
+  ["humeur (l')","[лымёр]","настроение","L-3"],
+  ["idéal/e (adj.)","[идеаль]","идеальный/ая","L-3"],
+  ["invitation (une)","[юн энвитасьон]","приглашение","L-3"],
+  ["joie (la)","[ля жуа]","радость","L-3"],
+  ["moment (un)","[эн моман]","момент","L-3"],
+  ["occidental/e","[оксиданталь]","западный/ая","L-3"],
+  ["optimiste (adj.)","[оптимист]","оптимистичный/ая","L-3"],
+  ["partager (v.)","[партаже]","делиться, делить","L-3"],
+  ["prendre (v.)","[прандр]","брать, принимать","L-3"],
+  ["prévision (une)","[юн превизьон]","прогноз","L-3"],
+  ["priorité (une)","[юн приорите]","приоритет","L-3"],
+  ["prochain/e (adj.)","[прошэн]","следующий/ая","L-3"],
+  ["protéger (v.)","[протеже]","защищать","L-3"],
+  ["publier (v.)","[пюблийе]","публиковать","L-3"],
+  ["recevoir (v.)","[рёвуар]","получать","L-3"],
+  ["rencontre (une)","[юн ранконтр]","встреча","L-3"],
+  ["ressentir (v.)","[рёсантир]","чувствовать, ощущать","L-3"],
+  ["romantisme (le)","[лё романтизм]","романтизм","L-3"],
+  ["satisfait/e","[сатисфэ / сатисфэт]","довольный/ая","L-3"],
+  ["se détendre (v.)","[сё детандр]","расслабляться","L-3"],
+  ["se sentir (v.)","[сё сантир]","чувствовать себя","L-3"],
+  ["sentiment (un)","[эн сантиман]","чувство, ощущение","L-3"],
+  ["sentimental/e","[сантиманталь]","сентиментальный/ая","L-3"],
+  ["signe (un)","[эн синь]","знак; знак зодиака","L-3"],
+  ["société (une)","[юн сосьете]","общество","L-3"],
+  ["solution (une)","[юн солюсьон]","решение","L-3"],
+  ["spectaculaire","[спэктакюлэр]","захватывающий/ая","L-3"],
+  ["tendresse (la)","[ля тандрэс]","нежность","L-3"],
+  ["tomber amoureux","[тонбер амурё]","влюбляться","L-3"],
+  ["actualité (l')","[лактюалите]","актуальные события, новости","L-4"],
+  ["appareil (photo)","[эн апарэй фото]","фотоаппарат, камера","L-4"],
+  ["apprentissage (l')","[лапрантисаж]","обучение, усвоение","L-4"],
+  ["attirer l'attention","[атире латансьон]","привлекать внимание","L-4"],
+  ["avis (un)","[эн ави]","мнение","L-4"],
+  ["avoir raison","[авуар рэзон]","быть правым/ой","L-4"],
+  ["balcon (un)","[эн балкон]","балкон","L-4"],
+  ["beau/belle (adj.)","[бо / бэль]","красивый/ая","L-4"],
+  ["bise (une)","[юн биз]","поцелуй в щёку","L-4"],
+  ["comprendre (v.)","[конпрандр]","понимать","L-4"],
+  ["conseil (un)","[эн консэй]","совет","L-4"],
+  ["déroulement (le)","[лё дерюлман]","ход, развитие (событий)","L-4"],
+  ["feu d'artifice","[эн фё дартифис]","фейерверк","L-4"],
+  ["forêt (une)","[юн форэ]","лес","L-4"],
+  ["gagner (v.)","[ганье]","выигрывать; зарабатывать","L-4"],
+  ["hésitation (une)","[юн эзитасьон]","колебание","L-4"],
+  ["informel/le","[эн формэль]","неформальный/ая","L-4"],
+  ["lieu (un)","[эн льё]","место","L-4"],
+  ["participer (v.)","[партисипе]","участвовать","L-4"],
+  ["photo(graphie)","[юн фото графи]","фотография","L-4"],
+  ["porter bonheur","[порте бонёр]","приносить счастье","L-4"],
+  ["possible (adj.)","[посибль]","возможный/ая","L-4"],
+  ["réveillon (le)","[лё рэвэйон]","новогодний ужин","L-4"],
+  ["s'embrasser (v.)","[санбрасе]","целоваться; обниматься","L-4"],
+  ["se rassembler","[сё расамбле]","собираться (вместе)","L-4"],
+  ["se tutoyer (v.)","[сё тютуайе]","обращаться на «ты»","L-4"],
+  ["surprenant/e","[сюрпренан]","удивительный/ая","L-4"],
+  ["tradition (une)","[юн традисьон]","традиция","L-4"],
+  ["vœu (un)","[эн вё]","желание, пожелание","L-4"],
+  ["adorable (adj.)","[адорабль]","очаровательный/ая","L-5"],
+  ["affinités (des)","[дэз афините]","схожесть, духовная близость","L-5"],
+  ["biologique (adj.)","[биолоджик]","биологический (родной)","L-5"],
+  ["célébrité (une)","[юн селебрите]","знаменитость","L-5"],
+  ["changement (un)","[эн шанжман]","изменение, перемена","L-5"],
+  ["choc (un)","[эн шок]","шок, потрясение","L-5"],
+  ["compliqué/e","[конплике]","сложный/ая, запутанный/ая","L-5"],
+  ["de temps en temps","[дё тан зан тан]","время от времени","L-5"],
+  ["décès (un)","[эн десэ]","смерть, кончина","L-5"],
+  ["demi-frère / demi-sœur","[эн дёмифрэр / юн дёмисёр]","сводный брат / сестра","L-5"],
+  ["difficulté (une)","[юн дификюлте]","трудность","L-5"],
+  ["divorcer (v.)","[диворсе]","разводиться","L-5"],
+  ["éducation (l')","[лэдюкасьон]","воспитание, образование","L-5"],
+  ["émission (une)","[юн эмисьон]","передача, программа (ТВ)","L-5"],
+  ["en commun","[ан комэн]","общего, вместе","L-5"],
+  ["famille recomposée","[юн фамий рёкомпозе]","смешанная семья","L-5"],
+  ["fils / fille unique","[эн фисюник / юн фийюник]","единственный сын / дочь","L-5"],
+  ["fratrie (une)","[юн фратри]","братья и сёстры (все вместе)","L-5"],
+  ["frère (un)","[эн фрэр]","брат","L-5"],
+  ["lien (un)","[эн льен]","связь, узы","L-5"],
+  ["livret de famille","[эн ливрэ дё фамий]","семейная книжка (документ)","L-5"],
+  ["mairie (une)","[юн мери]","мэрия, ратуша","L-5"],
+  ["mauvais/e (adj.)","[мовэ / мовэз]","плохой/ая","L-5"],
+  ["milieu social","[лё мильё сосьяль]","социальная среда","L-5"],
+  ["mois (un)","[эн муа]","месяц","L-5"],
+  ["naissance (une)","[юн нэсанс]","рождение","L-5"],
+  ["pareil/eille","[парэй]","такой же, одинаковый","L-5"],
+  ["proportion (une)","[юн пропорсьон]","пропорция, соотношение","L-5"],
+  ["propre (adj.)","[пропр]","собственный; чистый","L-5"],
+  ["quasi (adv.)","[кази]","почти","L-5"],
+  ["région (une)","[юн режьон]","регион","L-5"],
+  ["riche (adj.)","[риш]","богатый/ая","L-5"],
+  ["s'amuser (v.)","[самюзе]","развлекаться, веселиться","L-5"],
+  ["s'entendre (bien)","[сантандр бьен]","ладить (хорошо)","L-5"],
+  ["se disputer (v.)","[сё диспюте]","ссориться","L-5"],
+  ["se séparer (v.)","[сё сепаре]","расставаться","L-5"],
+  ["sœur (une)","[юн сёр]","сестра","L-5"],
+  ["témoignage (un)","[эн темуаньяж]","свидетельство, рассказ","L-5"],
+];
+
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
+}
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+if (!state.words) {
+  state.words = BASE_DATA.map(([fr,tr,ru,ls]) => ({ fr,tr,ru,ls, score:0 }));
+}
+if (!state.activeLessons) {
+  state.activeLessons = [...new Set(state.words.map(w=>w.ls))];
+}
+saveState();
+
+let queue = [];
+let current = -1;
+let sessionKnown = 0;
+let sessionUnknown = 0;
+let isFlipped = false;
+let touchStartX = 0, touchStartY = 0, dragging = false;
+
+function getAllLessons() {
+  return [...new Set(state.words.map(w=>w.ls))].sort();
+}
+
+function buildQueue() {
+  const active = state.activeLessons;
+  let pool = state.words.filter(w => active.includes(w.ls));
+  let weighted = [];
+  pool.forEach((w,i) => {
+    const reps = w.score <= 0 ? Math.max(1, 1 - w.score) : 1;
+    for (let r=0; r<reps; r++) weighted.push(i);
+  });
+  for (let i=weighted.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [weighted[i],weighted[j]]=[weighted[j],weighted[i]];
+  }
+  const seen=new Set();
+  queue=[];
+  weighted.forEach(idx=>{
+    if(!seen.has(idx)){ seen.add(idx); queue.push(idx); }
+  });
+  current=-1;
+  sessionKnown=0;
+  sessionUnknown=0;
+}
+
+function nextCard() {
+  current++;
+  isFlipped=false;
+  const cardEl=document.getElementById('card');
+  cardEl.classList.remove('flipped','swipe-right','swipe-left');
+  if (current >= queue.length) { showDone(); return; }
+  const w = state.words[queue[current]];
+  document.getElementById('cf-word').textContent = w.fr;
+  document.getElementById('cf-lesson').textContent = w.ls;
+  document.getElementById('cb-transcr').textContent = w.tr;
+  document.getElementById('cb-ru').textContent = w.ru;
+  document.getElementById('ov-know').style.opacity=0;
+  document.getElementById('ov-dunno').style.opacity=0;
+  updateStats();
+}
+
+function flipCard() {
+  isFlipped=!isFlipped;
+  document.getElementById('card').classList.toggle('flipped',isFlipped);
+}
+
+function swipeCard(dir) {
+  if (current >= queue.length) return;
+  const w = state.words[queue[current]];
+  const cardEl=document.getElementById('card');
+  if (dir==='right') {
+    w.score=Math.min(5, w.score+1);
+    sessionKnown++;
+    cardEl.classList.add('swipe-right');
+  } else {
+    w.score=Math.max(-3, w.score-1);
+    sessionUnknown++;
+    cardEl.classList.add('swipe-left');
+  }
+  saveState();
+  setTimeout(nextCard, 320);
+}
+
+function updateStats() {
+  const total=queue.length;
+  const done=current;
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-text').textContent=`${done} / ${total}`;
+  document.getElementById('stat-known').textContent=`✓ ${sessionKnown}`;
+  document.getElementById('stat-unknown').textContent=`✗ ${sessionUnknown}`;
+  document.getElementById('stat-total').textContent=`всего ${total}`;
+}
+
+function showDone() {
+  document.getElementById('main-scene').style.display='none';
+  document.querySelector('.action-row').style.display='none';
+  document.querySelector('.hint-row').style.display='none';
+  document.getElementById('done-screen').classList.add('active');
+  document.getElementById('ds-known').textContent=sessionKnown;
+  document.getElementById('ds-unknown').textContent=sessionUnknown;
+  const repeat=state.words.filter(w=>w.score<0).length;
+  document.getElementById('done-sub').textContent=
+    repeat>0?`${repeat} слов пойдут на повтор`:'Отлично! Все слова освоены 🎊';
+  updateStats();
+}
+
+function restartSession() {
+  state.activeLessons = getAllLessons();
+  buildQueue();
+  queue=queue.filter(i=>state.words[i].score<1);
+  if(queue.length===0){ buildQueue(); }
+  showMain();
+  nextCard();
+}
+
+function restartAll() {
+  state.words.forEach(w=>w.score=0);
+  saveState();
+  buildQueue();
+  showMain();
+  nextCard();
+}
+
+function showMain() {
+  document.getElementById('main-scene').style.display='flex';
+  document.querySelector('.action-row').style.display='flex';
+  document.querySelector('.hint-row').style.display='flex';
+  document.getElementById('done-screen').classList.remove('active');
+}
+
+function openAdd() { document.getElementById('add-modal').classList.add('open'); }
+function closeAdd() {
+  document.getElementById('add-modal').classList.remove('open');
+  ['add-fr','add-tr','add-ru','add-lesson'].forEach(id=>document.getElementById(id).value='');
+}
+function saveWord() {
+  const fr=document.getElementById('add-fr').value.trim();
+  const tr=document.getElementById('add-tr').value.trim();
+  const ru=document.getElementById('add-ru').value.trim();
+  const ls=document.getElementById('add-lesson').value.trim()||'Custom';
+  if(!fr||!ru){alert('Введи хотя бы французское слово и перевод');return;}
+  state.words.push({fr,tr,ru,ls,score:0});
+  if(!state.activeLessons.includes(ls)) state.activeLessons.push(ls);
+  saveState();
+  closeAdd();
+  buildQueue();
+  updateStats();
+  renderFilterOpts();
+}
+
+function openFilter() { renderFilterOpts(); document.getElementById('filter-modal').classList.add('open'); }
+function closeFilter() { document.getElementById('filter-modal').classList.remove('open'); }
+function renderFilterOpts() {
+  const lessons=getAllLessons();
+  const container=document.getElementById('filter-opts');
+  container.innerHTML='';
+  lessons.forEach(ls=>{
+    const count=state.words.filter(w=>w.ls===ls).length;
+    const checked=state.activeLessons.includes(ls);
+    const div=document.createElement('label');
+    div.className='filter-opt';
+    div.innerHTML=`<input type="checkbox" value="${ls}" ${checked?'checked':''}> <span>${ls}</span> <span style="margin-left:auto;color:var(--ink-light);font-size:0.75rem;font-family:'JetBrains Mono',monospace">${count} сл.</span>`;
+    container.appendChild(div);
+  });
+}
+function applyFilter() {
+  const checks=document.querySelectorAll('#filter-opts input[type=checkbox]');
+  state.activeLessons=[...checks].filter(c=>c.checked).map(c=>c.value);
+  if(state.activeLessons.length===0) state.activeLessons=getAllLessons();
+  saveState();
+  closeFilter();
+  buildQueue();
+  showMain();
+  nextCard();
+}
+
+const cardEl=document.getElementById('card');
+cardEl.addEventListener('touchstart',e=>{
+  touchStartX=e.touches[0].clientX;
+  touchStartY=e.touches[0].clientY;
+  dragging=false;
+},{passive:true});
+cardEl.addEventListener('touchmove',e=>{
+  const dx=e.touches[0].clientX-touchStartX;
+  const dy=e.touches[0].clientY-touchStartY;
+  if(Math.abs(dx)>Math.abs(dy)){
+    dragging=true;
+    cardEl.style.transform=`translateX(${dx}px) rotate(${dx*0.08}deg)`;
+    const pct=Math.min(Math.abs(dx)/120,1);
+    document.getElementById('ov-know').style.opacity=dx>0?pct:0;
+    document.getElementById('ov-dunno').style.opacity=dx<0?pct:0;
+  }
+},{passive:true});
+cardEl.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchStartX;
+  if(dragging && Math.abs(dx)>80){
+    cardEl.style.transform='';
+    swipeCard(dx>0?'right':'left');
+  } else {
+    cardEl.style.transform='';
+    document.getElementById('ov-know').style.opacity=0;
+    document.getElementById('ov-dunno').style.opacity=0;
+    if(!dragging) flipCard();
+  }
+  dragging=false;
+},{passive:true});
+
+let mouseDown=false, mouseStartX=0;
+cardEl.addEventListener('mousedown',e=>{ mouseDown=true; mouseStartX=e.clientX; dragging=false; e.preventDefault(); });
+document.addEventListener('mousemove',e=>{
+  if(!mouseDown)return;
+  const dx=e.clientX-mouseStartX;
+  if(Math.abs(dx)>8){
+    dragging=true;
+    cardEl.style.transform=`translateX(${dx}px) rotate(${dx*0.06}deg)`;
+    const pct=Math.min(Math.abs(dx)/120,1);
+    document.getElementById('ov-know').style.opacity=dx>0?pct:0;
+    document.getElementById('ov-dunno').style.opacity=dx<0?pct:0;
+  }
+});
+document.addEventListener('mouseup',e=>{
+  if(!mouseDown)return;
+  mouseDown=false;
+  const dx=e.clientX-mouseStartX;
+  if(dragging && Math.abs(dx)>80){
+    cardEl.style.transform='';
+    swipeCard(dx>0?'right':'left');
+  } else {
+    cardEl.style.transform='';
+    document.getElementById('ov-know').style.opacity=0;
+    document.getElementById('ov-dunno').style.opacity=0;
+  }
+  dragging=false;
+});
+
+document.querySelectorAll('.modal-overlay').forEach(el=>{
+  el.addEventListener('click',e=>{ if(e.target===el) el.classList.remove('open'); });
+});
+
+buildQueue();
+nextCard();
+</script>
+</body>
+</html>
